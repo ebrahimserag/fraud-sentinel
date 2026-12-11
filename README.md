@@ -23,16 +23,24 @@ and without retraining.
 |---|---|
 | PR-AUC (average precision) | 0.730 |
 | ROC-AUC | 0.960 |
-| Threshold (chosen on validation by minimum expected cost) | 0.312 |
-| Recall at that threshold | 87.8 % (86 / 98 frauds caught) |
-| Precision | 28.9 % |
-| False alarms | 212 of 56,962 (0.37 %) |
+| Threshold (chosen on validation by minimum expected cost) | 0.672 |
+| Recall at that threshold | 84.7 % (83 / 98 frauds caught) |
+| Precision | 52.5 % |
+| False alarms | 75 of 56,962 (0.13 %) |
 | Cost of doing nothing | $10,645 |
-| Cost with the model | $2,262 |
-| **Money saved per 100,000 transactions** | **$14,717** |
+| Cost with the model | $2,172 |
+| **Money saved per 100,000 transactions** | **$14,875** |
 
 Baseline comparison on the validation split: logistic regression PR-AUC 0.683 vs
 gradient boosting 0.702 — the boosted model is the one shipped.
+
+## Charts in the app
+
+The **Data analysis** page carries the analysis, all drawn from the same numbers the notebook prints:
+class imbalance as counts and as a share of the dataset, the amount distribution for fraud versus normal,
+a correlation heatmap of the features most correlated with fraud, the amount distribution before and after
+robust scaling, and the effect of each resampling strategy on the training set (with the PR-AUC each one buys).
+The **Model performance** page carries the precision-recall curve and the confusion matrix at the chosen threshold.
 
 ## The economics
 
@@ -74,8 +82,9 @@ sample transactions) from the CSV.
 ## Repository layout
 
 ```
-app.py                        Streamlit app (dark UI, 4 pages)
-train.py                      full training pipeline
+app.py                        Streamlit app (dark UI, 5 pages)
+train.py                      full training pipeline (rebuilds every artifact)
+fraud_sentinel_colab.ipynb    the same pipeline as a Colab notebook, with charts
 fetch_data.py                 dataset download
 artifacts/                    trained model + metrics used by the app
 .streamlit/config.toml        dark theme

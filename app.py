@@ -146,8 +146,8 @@ st.markdown(f"""
 # ----------------------------------------------------------------- sidebar
 with st.sidebar:
     st.markdown("### Navigation")
-    page = st.radio("Go to", ["Overview", "Score a transaction", "Model performance",
-                              "Threshold economics"], label_visibility="collapsed")
+    page = st.radio("Go to", ["Overview", "Data analysis", "Score a transaction",
+                              "Model performance", "Threshold economics"], label_visibility="collapsed")
     st.markdown("---")
     st.markdown("#### Decision policy")
     st.caption(f"Chosen on the validation split: **{THR0:.3f}**")
@@ -317,6 +317,93 @@ elif page == "Score a transaction":
                      [["fraud_probability", "Amount", "true_label"]]
                      .rename(columns={"Amount": "amount_usd"}).head(25),
                      width="stretch", height=320)
+
+# ----------------------------------------------------------------- data analysis
+elif page == "Data analysis":
+    st.markdown("#### What the data looks like, and what preprocessing did to it")
+    D = metrics["dataset"]
+
+    c1, c2 = st.columns([1.15, 1])
+    with c1:
+        fig = go.Figure()
+        fig.add_bar(x=["Legitimate", "Fraud"], y=[D["legit"], D["frauds"]],
+                    marker_color=[CYAN, ROSE], text=[f"{D['legit']:,}", f"{D['frauds']:,}"],
+                    textposition="outside")
+        fig.update_layout(yaxis=dict(type="log", title="transactions (log scale)"),
+                          title="Class imbalance — the whole problem in one chart")
+        st.plotly_chart(dark_fig(fig, 320), width="stretch")
+        st.caption(f"{D['legit']:,} legitimate vs {D['frauds']} fraud = **{D['fraud_rate_pct']}% fraud**. "
+                   "A model that approves everything is 99.83% accurate and worthless.")
+    with c2:
+        fig = go.Figure(go.Pie(labels=["Legitimate", "Fraud"], values=[D["legit"], D["frauds"]],
+                               hole=.62, marker=dict(colors=[CYAN, ROSE]),
+                               textinfo="label+percent", textfont=dict(color="#e6f7ff")))
+        fig.update_layout(title="Share of the dataset", showlegend=False)
+        st.plotly_chart(dark_fig(fig, 320), width="stretch")
+        st.caption("The imbalance ratio is about 1 fraud per 578 transactions.")
+
+    st.markdown("#### Amount: fraud versus normal")
+    H = metrics.get("hist_amount")
+    if H:
+        fig = go.Figure()
+        fig.add_bar(x=H["legit"]["centers"], y=H["legit"]["counts"], name="Legitimate", marker_color=CYAN, opacity=.75)
+        fig.add_bar(x=H["fraud"]["centers"], y=H["fraud"]["counts"], name="Fraud", marker_color=ROSE, opacity=.9)
+        fig.update_layout(barmode="overlay", xaxis_title="log(1 + amount in USD)", yaxis_title="transactions",
+                          title="Amount distribution by class (log scale on the amount)")
+        st.plotly_chart(dark_fig(fig, 340), width="stretch")
+        A = metrics["amounts"]
+        st.caption(f"Mean amount: legitimate ${A['legit_mean']:,.2f} vs fraud ${A['fraud_mean']:,.2f}. "
+                   f"Fraud is smaller on average but reaches ${A['fraud_max']:,.2f}, so the loss per missed case varies a lot.")
+
+    st.markdown("#### Correlation heatmap")
+    C = metrics.get("corr")
+    if C:
+        fig = go.Figure(go.Heatmap(z=C["values"], x=C["features"], y=C["features"],
+                                   colorscale="RdBu", zmid=0, zmin=-1, zmax=1,
+                                   colorbar=dict(title="corr")))
+        fig.update_layout(title="The 12 features most correlated with fraud, plus Amount and the target",
+                          xaxis=dict(tickangle=-45))
+        st.plotly_chart(dark_fig(fig, 480), width="stretch")
+        top = C.get("target_corr", {})
+        if top:
+            items = sorted(top.items(), key=lambda kv: -abs(kv[1]))[:5]
+            st.caption("Strongest single signals: " + " · ".join(f"**{k}** {v:+.3f}" for k, v in items) +
+                       ". No single feature separates fraud on its own, which is why a model is needed.")
+
+    st.markdown("#### Preprocessing: before and after scaling")
+    S = metrics.get("scaling")
+    if S:
+        fig = go.Figure()
+        fig.add_bar(x=S["amount_raw"]["centers"], y=S["amount_raw"]["counts"], name="before (raw USD)",
+                    marker_color=ROSE, opacity=.8)
+        fig.add_bar(x=S["amount_scaled"]["centers"], y=S["amount_scaled"]["counts"], name="after (robust scaled)",
+                    marker_color=MINT, opacity=.8)
+        fig.update_layout(barmode="overlay", xaxis_title="amount (raw USD clipped at 500, and scaled units)",
+                          yaxis_title="transactions", title="Amount before and after robust scaling")
+        st.plotly_chart(dark_fig(fig, 340), width="stretch")
+        st.caption(f"RobustScaler removes the median and divides by the inter-quartile range "
+                   f"(median {S['center'].get('Amount')}, IQR {S['scale'].get('Amount')}), so a handful of "
+                   "huge amounts cannot dominate the model. V1–V28 arrive already centred by the bank.")
+
+    st.markdown("#### Resampling: what each strategy does to the training set")
+    R = metrics.get("resample")
+    if R:
+        strat = pd.DataFrame(R["strategies"])
+        fig = go.Figure()
+        fig.add_bar(x=strat["strategy"], y=strat["train_legit"], name="legitimate", marker_color=CYAN)
+        fig.add_bar(x=strat["strategy"], y=strat["train_fraud"], name="fraud", marker_color=ROSE)
+        fig.update_layout(barmode="group", yaxis=dict(type="log", title="training rows (log scale)"),
+                          title="Rows in the training set after each strategy")
+        st.plotly_chart(dark_fig(fig, 340), width="stretch")
+        fig2 = go.Figure(go.Bar(x=strat["strategy"], y=strat["val_pr_auc"], marker_color=VIOLET,
+                                text=[f"{v:.3f}" for v in strat["val_pr_auc"]], textposition="outside"))
+        fig2.update_layout(yaxis_title="validation PR-AUC", title="What each strategy is worth on validation")
+        st.plotly_chart(dark_fig(fig2, 320), width="stretch")
+        st.dataframe(strat.rename(columns={"strategy": "Strategy", "train_legit": "Legit rows",
+                                           "train_fraud": "Fraud rows", "val_pr_auc": "Validation PR-AUC"}),
+                     hide_index=True, width="stretch")
+        st.caption("Undersampling throws away real data, SMOTE invents rows that no customer ever made. "
+                   f"Shipped: **{R['shipped']}** — the imbalance is priced into the loss instead of being faked in the data.")
 
 # ----------------------------------------------------------------- performance
 elif page == "Model performance":
