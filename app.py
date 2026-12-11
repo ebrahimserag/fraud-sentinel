@@ -65,6 +65,25 @@ div[data-testid="stMetricValue"] > div { font-size: 1.45rem !important; }
   background: linear-gradient(120deg, rgba(34,211,238,.18), rgba(167,139,250,.18)); color: #e6f7ff; font-weight: 600; }
 .stButton > button:hover { border-color: #22d3ee; color: #ffffff; }
 div[data-testid="stDataFrame"] { border: 1px solid rgba(148,163,184,.16); border-radius: 12px; }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin: 6px 0 10px; }
+.kpi { background: linear-gradient(160deg, rgba(24,33,58,.92), rgba(13,19,34,.92));
+  border: 1px solid rgba(148,163,184,.16); border-radius: 16px; padding: 14px 16px;
+  box-shadow: 0 10px 30px rgba(2,6,23,.45); min-width: 0; }
+.kpi-label { color: #8fa2bd; font-size: .72rem; letter-spacing: .09em; text-transform: uppercase;
+  font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi-value { color: #f2f7ff; font-weight: 700; font-size: 1.6rem; line-height: 1.3; white-space: nowrap; }
+@media (max-width: 1100px) { .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } .kpi-value { font-size: 1.4rem; } }
+@media (max-width: 640px) {
+  .hero { padding: 18px 18px; border-radius: 18px; }
+  .hero h1 { font-size: 1.6rem; }
+  .hero p { font-size: .9rem; }
+  .pill { font-size: .66rem; padding: 3px 9px; margin: 8px 6px 0 0; }
+  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .kpi { padding: 12px 12px; }
+  .kpi-label { font-size: .64rem; letter-spacing: .05em; }
+  .kpi-value { font-size: 1.25rem; }
+  .card { padding: 14px 15px; }
+}
 footer {visibility: hidden;}
 </style>
 """, unsafe_allow_html=True)
@@ -121,6 +140,12 @@ def economics(y, proba_, amount, thr, fn_cost, fp_cost):
                 precision=float(tp / max(tp + fp, 1)),
                 flagged=int(pred.sum()))
 
+def kpi_row(items):
+    """Responsive KPI cards: a grid that reflows to 2 columns on a phone, so values never truncate."""
+    cards = "".join(f'<div class="kpi"><div class="kpi-label">{lab}</div>'
+                    f'<div class="kpi-value">{val}</div></div>' for lab, val in items)
+    st.markdown(f'<div class="kpi-grid">{cards}</div>', unsafe_allow_html=True)
+
 def dark_fig(fig, height=340, title=""):
     fig.update_layout(template="plotly_dark", height=height, title=title,
                       paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
@@ -164,11 +189,10 @@ with st.sidebar:
 
 # ----------------------------------------------------------------- overview
 if page == "Overview":
-    c = st.columns(4)
-    c[0].metric("PR-AUC (test)", f"{T['pr_auc']:.3f}")
-    c[1].metric("Fraud caught", f"{T['recall']*100:.1f}%")
-    c[2].metric("False alarms", f"{T['fp']:,}")
-    c[3].metric("Saved / 100k", f"${T['per_100k_savings']:,.0f}")
+    kpi_row([("PR-AUC (test)", f"{T['pr_auc']:.3f}"),
+             ("Fraud caught", f"{T['recall']*100:.1f}%"),
+             ("False alarms", f"{T['fp']:,}"),
+             ("Saved / 100k", f"${T['per_100k_savings']:,.0f}")])
     st.caption(f"{metrics['dataset']['rows']:,} transactions · {metrics['dataset']['frauds']} frauds "
                f"({metrics['dataset']['fraud_rate_pct']}% of traffic) · test split {T['n_test']:,} transactions")
 
@@ -305,12 +329,11 @@ elif page == "Score a transaction":
         yb = batch["Class"].values.astype(int)
         thr = THR0
         e = economics(yb, pb, amt, thr, FN0, FP0)
-        k = st.columns(5)
-        k[0].metric("Flagged for review", f"{e['flagged']}")
-        k[1].metric("Frauds caught", f"{e['tp']}")
-        k[2].metric("Frauds missed", f"{e['fn']}")
-        k[3].metric("Loss prevented", f"${e['caught_amount']:,.0f}")
-        k[4].metric("Review cost", f"${e['review_cost']:,.0f}")
+        kpi_row([("Flagged for review", f"{e['flagged']}"),
+                 ("Frauds caught", f"{e['tp']}"),
+                 ("Frauds missed", f"{e['fn']}"),
+                 ("Loss prevented", f"${e['caught_amount']:,.0f}"),
+                 ("Review cost", f"${e['review_cost']:,.0f}")])
         q = batch.copy()
         q["fraud_probability"] = pb
         q["decision"] = np.where(pb >= thr, "review", "approve")
@@ -493,12 +516,11 @@ else:
     fig.update_layout(xaxis_title="Decision threshold", yaxis_title="Total cost on test set ($)")
     st.plotly_chart(dark_fig(fig, 380), width="stretch")
 
-    k = st.columns(5)
-    k[0].metric("Optimal threshold", f"{best_thr:.3f}")
-    k[1].metric("Frauds caught", f"{eb['tp']}/{T['n_fraud_test']}")
-    k[2].metric("False alarms", f"{eb['fp']:,}")
-    k[3].metric("Total cost", f"${eb['cost']:,.0f}")
-    k[4].metric("Saved / 100k", f"${(do_nothing-eb['cost'])/T['n_test']*100000:,.0f}")
+    kpi_row([("Optimal threshold", f"{best_thr:.3f}"),
+             ("Frauds caught", f"{eb['tp']}/{T['n_fraud_test']}"),
+             ("False alarms", f"{eb['fp']:,}"),
+             ("Total cost", f"${eb['cost']:,.0f}"),
+             ("Saved / 100k", f"${(do_nothing-eb['cost'])/T['n_test']*100000:,.0f}")])
 
     st.markdown("#### What each threshold buys")
     rows = []
