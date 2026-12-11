@@ -36,7 +36,8 @@ div[data-testid="stMetric"] {
   padding: 16px 18px; box-shadow: 0 10px 30px rgba(2,6,23,.45);
 }
 div[data-testid="stMetric"] label { color: #8fa2bd !important; font-size: .78rem; letter-spacing: .09em; text-transform: uppercase; }
-div[data-testid="stMetricValue"] { color: #f2f7ff !important; font-weight: 700; }
+div[data-testid="stMetricValue"] { color: #f2f7ff !important; font-weight: 700; font-size: 1.45rem !important; white-space: nowrap; }
+div[data-testid="stMetricValue"] > div { font-size: 1.45rem !important; }
 .hero {
   background: linear-gradient(120deg, rgba(34,211,238,.12), rgba(167,139,250,.12) 55%, rgba(251,113,133,.10));
   border: 1px solid rgba(148,163,184,.18); border-radius: 22px; padding: 26px 30px; margin-bottom: 18px;
@@ -163,12 +164,13 @@ with st.sidebar:
 
 # ----------------------------------------------------------------- overview
 if page == "Overview":
-    c = st.columns(5)
-    c[0].metric("Transactions", f"{metrics['dataset']['rows']:,}")
-    c[1].metric("Fraud rate", f"{metrics['dataset']['fraud_rate_pct']}%")
-    c[2].metric("PR-AUC (test)", f"{T['pr_auc']:.3f}")
-    c[3].metric("Fraud caught", f"{T['recall']*100:.1f}%")
-    c[4].metric("Saved / 100k txns", f"${T['per_100k_savings']:,.0f}")
+    c = st.columns(4)
+    c[0].metric("PR-AUC (test)", f"{T['pr_auc']:.3f}")
+    c[1].metric("Fraud caught", f"{T['recall']*100:.1f}%")
+    c[2].metric("False alarms", f"{T['fp']:,}")
+    c[3].metric("Saved / 100k", f"${T['per_100k_savings']:,.0f}")
+    st.caption(f"{metrics['dataset']['rows']:,} transactions · {metrics['dataset']['frauds']} frauds "
+               f"({metrics['dataset']['fraud_rate_pct']}% of traffic) · test split {T['n_test']:,} transactions")
 
     left, right = st.columns([1.05, 1])
     with left:
