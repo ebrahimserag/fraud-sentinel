@@ -18,7 +18,7 @@ CYAN, VIOLET, ROSE, AMBER, MINT = "#22d3ee", "#a78bfa", "#fb7185", "#fbbf24", "#
 
 st.set_page_config(page_title="Fraud Sentinel | ML Course Project",
                    page_icon="🛡️", layout="wide",
-                   initial_sidebar_state="expanded")
+                   initial_sidebar_state="auto")
 
 # ----------------------------------------------------------------- styling
 st.markdown("""
