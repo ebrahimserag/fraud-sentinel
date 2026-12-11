@@ -5,3 +5,6 @@ __pycache__/
 *.pyc
 .DS_Store
 .streamlit/secrets.toml
+
+nb_cells/
+assemble.py
