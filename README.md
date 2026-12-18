@@ -63,7 +63,7 @@ of that function on the validation split; the test split is used once, to measur
 app.py                            the Streamlit app (one page)
 train.py                          full training pipeline (rebuilds every artifact)
 fetch_data.py                     dataset download
-Fraud_Sentinel_Colab.ipynb        the same pipeline as a Colab notebook, with its outputs and charts
+fraud_sentinel_colab.ipynb        the same pipeline as a Colab notebook, with its outputs and charts
 شرح_النوتبوك_سطر_بسطر.pdf          line-by-line explanation of the notebook, in Arabic
 شرح_النوتبوك_سطر_بسطر.md           the same explanation as editable text
 artifacts/                        trained model + metrics used by the app
