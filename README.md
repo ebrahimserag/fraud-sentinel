@@ -1,23 +1,31 @@
-# 🛡️ Fraud Sentinel — credit-card fraud detection with an economics-driven threshold
+# Fraud Sentinel — fraud detection with an economics-driven threshold
 
-A Machine Learning course project. A model is trained on the Kaggle *Credit Card Fraud
-Detection* dataset, and the decision threshold is chosen by **expected money**, not by accuracy.
-The same interface runs hosted on Streamlit Community Cloud and locally on a normal machine.
+Machine Learning course project. A model is trained on the Kaggle *Credit Card Fraud Detection* dataset,
+and the decision threshold is chosen by **expected money**, not by accuracy.
 
-- **Live app:** (see the link shared with the submission)
-- **Dataset:** Kaggle — [Credit Card Fraud Detection](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud) (`mlg-ulb`), 284,807 transactions, 492 frauds (0.1727%)
-- **Model:** gradient-boosted trees (`HistGradientBoostingClassifier`, class-weighted)
+The app is a single page, top to bottom:
 
-## Run it locally (Windows, one command)
+1. **Upload & detect** — upload a CSV of transactions (`Time`, `V1…V28`, `Amount`, optional `Class`); the
+   model scores every row and the flagged ones appear in the review queue with the amount at stake, plus
+   the full results as a downloadable CSV. Without a file the queue shows twelve example rows from the
+   held-out test set.
+2. **What the model does on data it never saw** — rows scored, flagged for review, frauds caught and the
+   review bill, then the precision-recall curve with the shipped threshold marked on it.
+3. **Why this threshold: the money** — move the cost of a missed fraud and the cost of a manual review and
+   the optimal threshold, the total cost and the saving move with them, followed by what that means for the
+   bank, the cardholder and the regulator.
 
-Double-click **`run_local.bat`**. It creates a local virtual environment, installs the
-requirements on the first run, opens the browser and starts the app on
-<http://localhost:8501>. macOS/Linux: `./run_local.sh`.
+## Run it
 
-The app reads the trained artifacts in `artifacts/`, so it starts without the raw dataset
-and without retraining.
+- **Windows:** double-click `run_local.bat` — it creates `.venv`, installs `requirements.txt`, opens
+  <http://localhost:8501>.
+- **macOS / Linux:** `./run_local.sh`
+- **Hosted:** the Streamlit Community Cloud link shared with the submission.
 
-## Results (held-out test split, 56,962 transactions, 98 frauds)
+The app reads the trained artifacts in `artifacts/`, so it starts without the raw dataset and without
+retraining.
+
+## Results (held-out test split: 56,962 transactions, 98 frauds)
 
 | Metric | Value |
 |---|---|
@@ -31,65 +39,37 @@ and without retraining.
 | Cost with the model | $2,172 |
 | **Money saved per 100,000 transactions** | **$14,875** |
 
-Baseline comparison on the validation split: logistic regression PR-AUC 0.683 vs
-gradient boosting 0.702 — the boosted model is the one shipped.
-
-## Charts in the app
-
-The **Data analysis** page carries the analysis, all drawn from the same numbers the notebook prints:
-class imbalance as counts and as a share of the dataset, the amount distribution for fraud versus normal,
-a correlation heatmap of the features most correlated with fraud, the amount distribution before and after
-robust scaling, and the effect of each resampling strategy on the training set (with the PR-AUC each one buys).
-The **Model performance** page carries the precision-recall curve and the confusion matrix at the chosen threshold.
+Models compared on validation PR-AUC: logistic regression 0.683 vs gradient boosting 0.702 — the boosted
+model is shipped.
 
 ## The economics
 
-Two errors, two prices:
+- **False negative** — a fraud approved. Cost = the transaction amount (average fraud in training: **$122.21**).
+- **False positive** — a genuine transaction reviewed. Cost = analyst time and customer friction, **$2.00**.
 
-- **False negative** — a fraud approved. Cost = the transaction amount (average fraud in the
-  training data: **$122.21**), charged back plus investigation.
-- **False positive** — a genuine transaction sent to review. Cost = analyst time and customer
-  friction, taken as **$2.00** per review.
-
-Total cost = Σ(amount of missed fraud) + (#false alarms × review cost). The threshold shipped
-is the argmin of that function on the validation split; the test split is only ever used to
-measure the result once.
+Total cost = Σ(amount of missed fraud) + (#false alarms × review cost). The shipped threshold is the argmin
+of that function on the validation split; the test split is used once, to measure.
 
 ## Stakeholders
 
-- **The bank** — carries the fraud loss and pays the review team. Wants recall high and the
-  review queue short. The cost curve is its operating decision.
-- **The cardholder** — wants stolen money back and wants to stop being declined at the till.
-  Every false alarm is a declined payment, which is why the review cost is not zero.
-- **The regulator** — needs the decision to be explainable and auditable: which threshold, on
-  what data, with what measured error rates, and why that threshold. The cost model in the app
-  is that documentation.
+- **Bank** — carries the fraud loss and pays the review team; the cost curve is its operating decision.
+- **Cardholder** — every false alarm is a declined payment, which is why a review is not priced at zero.
+- **Regulator** — the decision must be explainable and auditable: which threshold, on what data, with what
+  measured error rates. The cost model is that documentation.
 
-## Pipeline
-
-1. **Data** — `python fetch_data.py` downloads `creditcard.csv` (not committed: 102 MB).
-2. **Analysis** — class balance, amount distribution per class, fraud rate by hour of day.
-3. **Preprocessing** — stratified 60/20/20 split; robust scaling of `Time` and `Amount`
-   (V1–V28 are already PCA-centred); class imbalance handled with class weights rather than
-   synthetic oversampling, so no artificial rows enter training.
-4. **Models** — logistic regression vs gradient-boosted trees, compared on validation PR-AUC.
-5. **Decision** — threshold = argmin expected cost on validation.
-6. **Deploy** — artifacts + app pushed to GitHub, hosted on Streamlit Community Cloud.
-
-`train.py` reproduces every artifact in `artifacts/` (model, metadata, metrics, test scores,
-sample transactions) from the CSV.
-
-## Repository layout
+## Files
 
 ```
-app.py                        Streamlit app (dark UI, 5 pages)
-train.py                      full training pipeline (rebuilds every artifact)
-fraud_sentinel_colab.ipynb    the same pipeline as a Colab notebook, with charts
-fetch_data.py                 dataset download
-artifacts/                    trained model + metrics used by the app
-.streamlit/config.toml        dark theme
-run_local.bat / run_local.sh  one-command local launcher
+app.py                            the Streamlit app (one page)
+train.py                          full training pipeline (rebuilds every artifact)
+fetch_data.py                     dataset download
+Fraud_Sentinel_Colab.ipynb        the same pipeline as a Colab notebook, with its outputs and charts
+شرح_النوتبوك_سطر_بسطر.pdf          line-by-line explanation of the notebook, in Arabic
+شرح_النوتبوك_سطر_بسطر.md           the same explanation as editable text
+artifacts/                        trained model + metrics used by the app
+.streamlit/config.toml            light cream/caramel theme
+run_local.bat / run_local.sh      one-command local launcher
 requirements.txt
 ```
 
-No secrets, no credentials, no raw dataset in this repository.
+No secrets, no credentials, no raw dataset in this project.
